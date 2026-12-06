@@ -15,7 +15,7 @@
     "contextMenus"
   ],
   "host_permissions": [
-    "https://factsphere-api.onrender.com/*"
+    "https://factsphere-api-lblm.onrender.com/*"
   ],
   "background": {
     "service_worker": "background.js",

@@ -126,7 +126,7 @@ def test_models_endpoints_preserved():
         resp = client.get(path)
         assert resp.status_code == 200
         data = resp.get_json()
-        assert "llama-3.3-70b-versatile" in data["models"]
+        assert "openai/gpt-oss-120b" in data["models"]
 
 
 # ── 2. Claim Verification (Supported + Deduplication + Real URL Grounding) ──

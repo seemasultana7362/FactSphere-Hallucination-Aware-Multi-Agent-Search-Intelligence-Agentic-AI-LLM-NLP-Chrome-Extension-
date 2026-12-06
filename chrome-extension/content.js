@@ -12,8 +12,8 @@
 (function initGoogleSearchHelper() {
   const WIDGET_ID = "factsphere-google-widget";
   const DEFAULT_PREFS = {
-    backendUrl: "https://factsphere-api.onrender.com",
-    model: "llama-3.3-70b-versatile",
+    backendUrl: "https://factsphere-api-lblm.onrender.com",
+    model: "openai/gpt-oss-120b",
     googleSearchHelperEnabled: true,
     googleSearchAutoVerify: false,
   };

@@ -8,7 +8,7 @@ import re
 from typing import Any
 from urllib.parse import urlparse
 
-from backend.config import GROQ_MODELS, VALID_VERDICTS
+from backend.config import GROQ_MODELS, LEGACY_MODEL_ALIASES, VALID_VERDICTS
 
 BLOCKED_URL_SCHEMES = {"javascript", "data", "file", "chrome", "chrome-extension", "about", "vbscript"}
 PRIVATE_HOSTNAMES = {"localhost", "127.0.0.1", "0.0.0.0", "::1", "metadata.google.internal"}
@@ -85,7 +85,7 @@ def extract_domain(url: str) -> str:
 
 
 def validate_model(model: str | None, default_model: str) -> str:
-    """Validate requested Groq model against allowlist."""
+    """Validate requested Groq model against allowlist, remapping retired legacy IDs."""
     if not model:
         return default_model
     if not isinstance(model, str):
@@ -93,6 +93,7 @@ def validate_model(model: str | None, default_model: str) -> str:
     cleaned = model.strip()
     if not cleaned:
         return default_model
+    cleaned = LEGACY_MODEL_ALIASES.get(cleaned, cleaned)
     if cleaned not in GROQ_MODELS:
         raise ValidationError(
             f"Unsupported model '{cleaned}'. Supported models: {', '.join(GROQ_MODELS)}."

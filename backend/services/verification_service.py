@@ -12,7 +12,7 @@ from backend.agents.cleaning_agent import CleaningAgent
 from backend.agents.perception_agent import PerceptionAgent
 from backend.agents.reasoning_agent import ReasoningAgent
 from backend.agents.verdict_agent import VerdictAgent
-from backend.config import Settings
+from backend.config import GROQ_MODELS, Settings, resolve_model_id
 from backend.services.claim_extractor import ClaimExtractor
 from backend.services.history_service import HistoryService
 from backend.services.search_service import SearchService
@@ -33,25 +33,42 @@ class LLMUnavailableError(RuntimeError):
 
 
 def build_groq_caller(settings: Settings) -> Callable[[str, str, str, bool], str] | None:
-    """Create a backend-managed Groq chat completion callable if GROQ_API_KEY is configured."""
+    """Create a backend-managed Groq chat completion callable with model fallback."""
     if not GROQ_AVAILABLE or not settings.groq_api_key:
         return None
 
     def _call(model: str, system_prompt: str, user_prompt: str, as_json: bool = True) -> str:
         client = Groq(api_key=settings.groq_api_key, timeout=settings.llm_timeout_seconds)
-        kwargs: dict[str, Any] = {
-            "model": model or settings.default_model,
-            "messages": [
-                {"role": "system", "content": system_prompt},
-                {"role": "user", "content": user_prompt},
-            ],
-            "max_tokens": 900,
-            "temperature": 0,
-        }
-        if as_json:
-            kwargs["response_format"] = {"type": "json_object"}
-        resp = client.chat.completions.create(**kwargs)
-        return (resp.choices[0].message.content or "").strip()
+        primary = resolve_model_id(model or settings.default_model, fallback=settings.default_model)
+        candidates = [primary] + [m for m in GROQ_MODELS if m != primary]
+        last_exc: Exception | None = None
+
+        for candidate_model in candidates:
+            kwargs: dict[str, Any] = {
+                "model": candidate_model,
+                "messages": [
+                    {"role": "system", "content": system_prompt},
+                    {"role": "user", "content": user_prompt},
+                ],
+                "max_tokens": 1400,
+                "temperature": 0,
+            }
+            if as_json:
+                kwargs["response_format"] = {"type": "json_object"}
+            try:
+                resp = client.chat.completions.create(**kwargs)
+                return (resp.choices[0].message.content or "").strip()
+            except Exception as exc:
+                last_exc = exc
+                msg = str(exc).lower()
+                if "model_not_found" in msg or "does not exist" in msg or "decommissioned" in msg or "404" in msg:
+                    logger.warning("Groq model '%s' unavailable; trying fallback model.", candidate_model)
+                    continue
+                raise
+
+        if last_exc is not None:
+            raise last_exc
+        raise LLMUnavailableError("No available Groq model succeeded.")
 
     return _call
 

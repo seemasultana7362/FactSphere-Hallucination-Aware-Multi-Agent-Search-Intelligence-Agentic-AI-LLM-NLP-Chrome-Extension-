@@ -36,9 +36,7 @@ class SecretRedactingFilter(logging.Filter):
         if isinstance(record.msg, str):
             record.msg = redact_secrets(record.msg)
         if record.args:
-            record.args = tuple(
-                redact_secrets(a) if isinstance(a, str) else a for a in record.args
-            )
+            record.args = tuple(redact_secrets(str(a)) for a in record.args)
         return True
 
 

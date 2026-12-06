@@ -9,11 +9,25 @@ from dotenv import load_dotenv
 load_dotenv()
 
 GROQ_MODELS: tuple[str, ...] = (
-    "llama-3.3-70b-versatile",
-    "llama-3.1-8b-instant",
-    "meta-llama/llama-4-scout-17b-16e-instruct",
-    "qwen/qwen3-32b",
+    "openai/gpt-oss-120b",
+    "qwen/qwen3.8-27b",
+    "openai/gpt-oss-20b",
 )
+
+# Graceful remapping for retired Groq model IDs saved in existing clients/env vars
+LEGACY_MODEL_ALIASES: dict[str, str] = {
+    "llama-3.3-70b-versatile": "openai/gpt-oss-120b",
+    "llama-3.1-8b-instant": "openai/gpt-oss-20b",
+    "meta-llama/llama-4-scout-17b-16e-instruct": "qwen/qwen3.8-27b",
+    "qwen/qwen3-32b": "qwen/qwen3.8-27b",
+}
+
+
+def resolve_model_id(raw_model: str | None, fallback: str = "openai/gpt-oss-120b") -> str:
+    cleaned = (raw_model or "").strip()
+    if not cleaned:
+        return fallback
+    return LEGACY_MODEL_ALIASES.get(cleaned, cleaned)
 
 VALID_VERDICTS: tuple[str, ...] = (
     "SUPPORTED",
@@ -59,8 +73,10 @@ class Settings:
     # LLM credentials (backend-managed only)
     groq_api_key: str = field(default_factory=lambda: os.getenv("GROQ_API_KEY", "").strip())
     default_model: str = field(
-        default_factory=lambda: os.getenv("GROQ_DEFAULT_MODEL", "llama-3.3-70b-versatile").strip()
-        or "llama-3.3-70b-versatile"
+        default_factory=lambda: resolve_model_id(
+            os.getenv("GROQ_DEFAULT_MODEL", "openai/gpt-oss-120b"),
+            fallback="openai/gpt-oss-120b",
+        )
     )
 
     # Optional search provider API keys (free providers DDG + Wikipedia always enabled)

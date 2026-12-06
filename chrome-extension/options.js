@@ -33,7 +33,10 @@ function populateModels() {
 async function loadSettings() {
   const settings = await chrome.storage.sync.get(DEFAULT_SETTINGS);
   els.backendUrl.value = settings.backendUrl || DEFAULT_SETTINGS.backendUrl;
-  els.modelSelect.value = settings.model || DEFAULT_SETTINGS.model;
+  const validModelIds = AVAILABLE_MODELS.map((m) => m.id);
+  els.modelSelect.value = validModelIds.includes(settings.model)
+    ? settings.model
+    : DEFAULT_SETTINGS.model;
   els.maxPageClaims.value = String(settings.maxPageClaims ?? DEFAULT_SETTINGS.maxPageClaims);
   els.googleHelper.checked = settings.googleSearchHelperEnabled ?? DEFAULT_SETTINGS.googleSearchHelperEnabled;
   els.googleAuto.checked = settings.googleSearchAutoVerify ?? DEFAULT_SETTINGS.googleSearchAutoVerify;
