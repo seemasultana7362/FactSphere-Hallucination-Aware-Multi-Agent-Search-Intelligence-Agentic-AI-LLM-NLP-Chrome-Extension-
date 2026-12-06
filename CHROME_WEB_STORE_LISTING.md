@@ -68,7 +68,7 @@ English
 | `scripting` | `permissions` | Programmatically injects `page-reader.js` into the user's active tab on demand when the user clicks "Verify Selected Text" or "Verify Entire Page" to extract readable article text, headings, or accessible YouTube metadata/transcripts while excluding ads, forms, and hidden elements. |
 | `storage` | `permissions` | Persists user preferences (selected model, backend URL, history toggle, Google Search helper toggle) in `chrome.storage.sync`, optional user-controlled verification history in `chrome.storage.local`, and transient report handoff state in `chrome.storage.session`. |
 | `contextMenus` | `permissions` | Registers the right-click context menu item "Verify with FactSphere" on selected text so users can verify highlighted statements on any accessible webpage in one click. |
-| `https://factsphere-api.onrender.com/*` | `host_permissions` | Allows the extension to send user-initiated verification requests over HTTPS to the deployed FactSphere backend API and receive structured evidence-backed verification reports. |
+| `https://factsphere-api-lblm.onrender.com/*` | `host_permissions` | Allows the extension to send user-initiated verification requests over HTTPS to the deployed FactSphere backend API and receive structured evidence-backed verification reports. |
 | Google Search content script matches (`https://www.google.*/search*`) | `content_scripts` | Renders the optional, user-initiated FactSphere floating verification helper on Google Search results pages (can be disabled in Settings; does not automatically transmit queries by default). |
 
 ---
