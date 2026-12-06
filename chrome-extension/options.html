@@ -3,53 +3,105 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>FactSphere Extension Options</title>
-  <style>
-    body { font-family: system-ui, sans-serif; max-width: 520px; margin: 24px auto; padding: 0 16px; line-height: 1.5; }
-    h1 { font-size: 1.25rem; }
-    label { display: block; font-weight: 600; margin-top: 14px; }
-    input, select { width: 100%; max-width: 400px; padding: 8px; margin-top: 4px; box-sizing: border-box; }
-    button { margin-top: 18px; padding: 10px 20px; cursor: pointer; }
-    .note { color: #555; font-size: 0.9rem; margin-top: 20px; }
-    .section { margin-top: 22px; padding: 16px 18px; background: #f6f8fa; border: 1px solid #e1e4e8; border-radius: 10px; }
-    .section h2 { font-size: 1rem; margin: 0 0 6px; }
-    .section > p { margin: 0 0 12px; font-size: 0.88rem; color: #444; }
-    .section label { margin-top: 12px; }
-    .section label:first-of-type { margin-top: 0; }
-  </style>
+  <meta name="color-scheme" content="dark" />
+  <title>Settings &amp; Privacy — FactSphere</title>
+  <link rel="stylesheet" href="styles/theme.css" />
+  <link rel="stylesheet" href="options.css" />
 </head>
 <body>
-  <h1>FactSphere Chrome extension</h1>
-  <p>These settings are used on Google Search pages to call your local FactSphere backend and show average hallucination risk.</p>
+  <main class="options-wrap">
+    <header class="options-header">
+      <div class="brand">
+        <img src="icons/icon-48.png" alt="" width="40" height="40" class="brand-logo" />
+        <div>
+          <h1>FactSphere Settings</h1>
+          <p>Configure verification preferences, backend endpoint, and privacy controls.</p>
+        </div>
+      </div>
+    </header>
 
-  <label for="groq">Groq API key</label>
-  <input id="groq" type="password" autocomplete="off" />
+    <form id="options-form" class="options-form" novalidate>
+      <section class="glass-card card">
+        <h2>Backend &amp; AI Model</h2>
+        <p class="card-desc">
+          API keys are managed securely on the FactSphere backend server — you never need to enter a Groq API key in this extension.
+        </p>
 
-  <label for="backend">Backend base URL</label>
-  <input id="backend" type="text" placeholder="http://localhost:5050" />
+        <div class="field">
+          <label for="backend-url">FactSphere Backend API URL</label>
+          <p id="backend-hint" class="field-hint">
+            Use the production HTTPS endpoint (or <code>http://localhost:5050</code> for local development).
+          </p>
+          <div class="inline-row">
+            <input
+              id="backend-url"
+              type="url"
+              aria-describedby="backend-hint"
+              placeholder="https://factsphere-api.onrender.com"
+              required
+            />
+            <button type="button" id="btn-test-connection" class="btn btn-secondary">
+              Test Connection
+            </button>
+          </div>
+          <div id="connection-status" class="status-text" aria-live="polite"></div>
+        </div>
 
-  <label for="model">Groq model</label>
-  <select id="model">
-    <option value="llama-3.3-70b-versatile">llama-3.3-70b-versatile</option>
-    <option value="llama-3.1-8b-instant">llama-3.1-8b-instant</option>
-    <option value="meta-llama/llama-4-scout-17b-16e-instruct">llama-4-scout-17b</option>
-    <option value="qwen/qwen3-32b">qwen3-32b</option>
-  </select>
+        <div class="field">
+          <label for="model-select">Reasoning Model</label>
+          <select id="model-select"></select>
+        </div>
 
-  <div class="section">
-    <h2>Google Programmable Search (optional)</h2>
-    <p>Use the same credentials as in FactSphere’s web settings: a <strong>Custom Search JSON API key</strong> and your <strong>Search Engine ID (cx)</strong> from <a href="https://programmablesearchengine.google.com/" target="_blank" rel="noopener">Programmable Search Engine</a>. Both fields are required for Google API results; leave blank to use only Bing / DuckDuckGo / Wikipedia.</p>
-    <label for="gkey">Google API key (Custom Search JSON API)</label>
-    <input id="gkey" type="password" autocomplete="off" placeholder="AIza…" />
+        <div class="field">
+          <label for="max-page-claims">Maximum Claims Extracted per Full Page (2–6)</label>
+          <input id="max-page-claims" type="number" min="2" max="6" value="5" />
+        </div>
+      </section>
 
-    <label for="gcx">Search Engine ID (cx)</label>
-    <input id="gcx" type="text" autocomplete="off" placeholder="Your engine’s cx value" />
-  </div>
+      <section class="glass-card card">
+        <h2>Google Search Intelligence</h2>
+        <p class="card-desc">
+          Optional floating verification helper on Google Search pages. User-initiated by default so no queries are sent without your click.
+        </p>
 
-  <button type="button" id="save">Save</button>
-  <p id="status" role="status"></p>
+        <div class="checkbox-row">
+          <input id="google-helper-enabled" type="checkbox" />
+          <label for="google-helper-enabled">Show floating FactSphere helper button on Google Search pages</label>
+        </div>
 
-  <p class="note">Load the extension from <code>FactSphere/chrome-extension</code>, start <code>python search_backend.py</code>, then run a Google search. The floating badge uses the same <code>/search</code> API as the FactSphere web UI.</p>
-  <script src="options.js"></script>
+        <div class="checkbox-row">
+          <input id="google-auto-verify" type="checkbox" />
+          <label for="google-auto-verify">Automatically check Google Search queries (off by default for privacy)</label>
+        </div>
+      </section>
+
+      <section class="glass-card card">
+        <h2>Verification History &amp; Privacy</h2>
+        <p class="card-desc">
+          FactSphere only reads page content when you explicitly click Verify or use right-click &ldquo;Verify with FactSphere&rdquo;. It never reads cookies, passwords, form values, private messages, or background browsing history.
+        </p>
+
+        <div class="checkbox-row">
+          <input id="history-enabled" type="checkbox" />
+          <label for="history-enabled">Save recent verification reports locally in Chrome storage (up to 50 reports)</label>
+        </div>
+
+        <div class="history-actions">
+          <button type="button" id="btn-clear-history" class="btn btn-danger">
+            Clear Saved Verification History
+          </button>
+          <span id="history-status" class="status-text" aria-live="polite"></span>
+        </div>
+      </section>
+
+      <div class="form-actions">
+        <button type="submit" class="btn btn-primary">Save Settings</button>
+        <button type="button" id="btn-reset" class="btn btn-ghost">Reset Defaults</button>
+        <span id="save-status" class="status-text status-ok" role="status" aria-live="polite"></span>
+      </div>
+    </form>
+  </main>
+
+  <script type="module" src="options.js"></script>
 </body>
 </html>

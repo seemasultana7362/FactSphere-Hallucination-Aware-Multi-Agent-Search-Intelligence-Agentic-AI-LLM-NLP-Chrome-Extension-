@@ -1,35 +1,27 @@
-# Environment variables — NEVER commit real keys!
-.env
-
-# Python cache
+# Python
 __pycache__/
 *.py[cod]
-*.pyo
-*.pyd
-.Python
-*.egg
-*.egg-info/
-dist/
-build/
-.eggs/
-
-# Virtual environments
-venv/
+*$py.class
 .venv/
-env/
-ENV/
+venv/
+.pytest_cache/
+*.egg-info/
 
-# Jupyter
-.ipynb_checkpoints/
+# Environment & Secrets
+.env
+.env.local
+.env.*.local
 
-# OS
-.DS_Store
-Thumbs.db
-
-# ChromaDB local data
-chroma_db/
+# Databases & local artifacts
+factsphere_history.db
+*.sqlite
 *.sqlite3
 
-# Pickle / large data files
-*.pickle
-*.pkl
+# Build outputs
+dist/
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

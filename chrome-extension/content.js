@@ -1,216 +1,267 @@
-(function () {
+/**
+ * FactSphere 2.0 — Google Search Intelligence Helper (Preserved Feature)
+ *
+ * Privacy-first & user-initiated by default:
+ * - Renders a lightweight floating FactSphere badge on Google Search pages when enabled.
+ * - Does NOT automatically send search queries unless the user clicks "Verify Query"
+ *   (or explicitly opts into auto-check in Options).
+ * - Uses strictly safe DOM creation (textContent) with zero untrusted innerHTML sinks.
+ * - Requires NO user Groq API key; communicates through the background service worker.
+ */
+
+(function initGoogleSearchHelper() {
   const WIDGET_ID = "factsphere-google-widget";
-  const STORAGE = {
-    async get() {
-      return new Promise((resolve) => {
-        chrome.storage.sync.get(
-          {
-            groqApiKey: "",
-            backendUrl: "http://localhost:5050",
-            model: "llama-3.3-70b-versatile",
-            googleApiKey: "",
-            googleCx: "",
-          },
-          resolve
-        );
-      });
-    },
+  const DEFAULT_PREFS = {
+    backendUrl: "https://factsphere-api.onrender.com",
+    model: "llama-3.3-70b-versatile",
+    googleSearchHelperEnabled: true,
+    googleSearchAutoVerify: false,
+  };
+
+  let lastQuery = "";
+  let currentState = {
+    query: "",
+    loading: false,
+    verdict: "",
+    confidence: null,
+    avgRisk: null,
+    explanation: "",
+    error: "",
+    verificationId: "",
   };
 
   function getSearchQuery() {
-    const u = new URL(location.href);
-    return (u.searchParams.get("q") || "").trim();
+    try {
+      const u = new URL(window.location.href);
+      return (u.searchParams.get("q") || "").trim();
+    } catch {
+      return "";
+    }
   }
 
-  let lastFetchedKey = "";
-  let latestRun = 0;
-
-  function verdictClass(score) {
-    if (score < 30) return "reliable";
-    if (score < 60) return "uncertain";
-    return "danger";
-  }
-
-  function verdictLabel(score) {
-    if (score < 30) return "Reliable";
-    if (score < 60) return "Uncertain";
-    return "Likely hallucinated";
+  async function loadPrefs() {
+    return new Promise((resolve) => {
+      chrome.storage.sync.get(DEFAULT_PREFS, resolve);
+    });
   }
 
   function removeWidget() {
-    document.getElementById(WIDGET_ID)?.remove();
+    const existing = document.getElementById(WIDGET_ID);
+    if (existing) existing.remove();
   }
 
-  function buildFactSphereUrl(settings, query, filter) {
-    const base = (settings.backendUrl || "http://localhost:5050").replace(/\/$/, "");
-    const p = new URLSearchParams();
-    p.set("q", query);
-    p.set("autosearch", "1");
-    if (filter) p.set("filter", filter);
-    return `${base}/?${p.toString()}`;
+  function verdictStyleClass(verdict) {
+    switch ((verdict || "").toUpperCase()) {
+      case "SUPPORTED":
+        return "reliable";
+      case "CONTRADICTED":
+        return "danger";
+      case "MISLEADING":
+      case "MIXED":
+        return "uncertain";
+      default:
+        return "idle";
+    }
   }
 
-  function renderWidget(settings, state) {
+  function createEl(tag, className, text) {
+    const el = document.createElement(tag);
+    if (className) el.className = className;
+    if (text !== undefined) el.textContent = String(text);
+    return el;
+  }
+
+  function renderWidget(prefs) {
     removeWidget();
-    const root = document.createElement("div");
+    if (!prefs.googleSearchHelperEnabled) return;
+    if (!currentState.query) return;
+
+    const root = createEl("div");
     root.id = WIDGET_ID;
 
-    const q = state.query || "";
-    const avg = typeof state.avg === "number" ? state.avg : null;
-    const loading = state.loading;
-    const err = state.error || "";
-    const noKey = state.noKey;
+    const stateClass = currentState.verdict
+      ? verdictStyleClass(currentState.verdict)
+      : "idle";
 
-    const vc = avg != null ? verdictClass(avg) : "";
-    const label = avg != null ? verdictLabel(avg) : "";
+    const fab = createEl("button", `fs-fab fs-fab--${stateClass}`);
+    fab.type = "button";
+    fab.setAttribute("aria-label", "Open FactSphere Search Intelligence");
 
-    const pctText =
-      noKey
-        ? "!"
-        : loading
-          ? "…"
-          : avg != null
-            ? `${Math.round(avg)}%`
-            : "?";
+    const ring = createEl("span", "fs-fab__ring");
+    const badgeVal = currentState.loading
+      ? "…"
+      : currentState.verdict
+        ? `${currentState.confidence ?? "?"}%`
+        : "FS";
+    const pct = createEl("span", "fs-fab__pct", badgeVal);
+    const hint = createEl(
+      "span",
+      "fs-fab__hint",
+      currentState.verdict ? currentState.verdict.slice(0, 6) : "verify"
+    );
+    fab.append(ring, pct, hint);
 
-    root.innerHTML = `
-      <button type="button" class="fs-fab fs-fab--${vc || "idle"}" aria-label="FactSphere hallucination hint" title="FactSphere">
-        <span class="fs-fab__ring"></span>
-        <span class="fs-fab__pct">${pctText}</span>
-        <span class="fs-fab__hint">risk</span>
-      </button>
-      <div class="fs-panel" hidden>
-        <div class="fs-panel__head">
-          <strong>FactSphere</strong>
-          <span class="fs-panel__sub">Hallucination risk (avg across sources)</span>
-        </div>
-        ${
-          noKey
-            ? `<p class="fs-panel__msg">Add your Groq API key in the extension popup (toolbar icon) so scores can load.</p>`
-            : err
-              ? `<p class="fs-panel__msg fs-panel__msg--err">${err}</p>`
-              : loading
-                ? `<p class="fs-panel__msg">Scoring snippets with your backend…</p>`
-                : avg != null
-                  ? `<p class="fs-panel__score"><span class="fs-panel__num">${avg.toFixed(1)}%</span> · <span class="fs-tag fs-tag--${vc}">${label}</span></p>
-                     <p class="fs-panel__tiny">Lower % = more reliable. Open FactSphere to see each source and reasons.</p>`
-                  : `<p class="fs-panel__msg">No score yet.</p>`
-        }
-        <div class="fs-panel__types">
-          <span class="fs-panel__types-label">Open in FactSphere (filter)</span>
-          <div class="fs-type-btns">
-            <a class="fs-type fs-type--reliable" href="${buildFactSphereUrl(settings, q, "reliable")}" target="_blank" rel="noopener">Reliable</a>
-            <a class="fs-type fs-type--uncertain" href="${buildFactSphereUrl(settings, q, "uncertain")}" target="_blank" rel="noopener">Uncertain</a>
-            <a class="fs-type fs-type--hallucinated" href="${buildFactSphereUrl(settings, q, "hallucinated")}" target="_blank" rel="noopener">Likely hallucinating</a>
-          </div>
-        </div>
-        <a class="fs-panel__link" href="${buildFactSphereUrl(settings, q, "all")}" target="_blank" rel="noopener">Open full results (all categories) ↗</a>
-      </div>
-    `;
+    const panel = createEl("div", "fs-panel");
+    panel.hidden = true;
 
+    const head = createEl("div", "fs-panel__head");
+    head.append(
+      createEl("strong", "", "FactSphere Search Intelligence"),
+      createEl("span", "fs-panel__sub", `Query: "${currentState.query.slice(0, 70)}"`)
+    );
+    panel.append(head);
+
+    if (currentState.error) {
+      panel.append(createEl("p", "fs-panel__msg fs-panel__msg--err", currentState.error));
+    } else if (currentState.loading) {
+      panel.append(createEl("p", "fs-panel__msg", "Running 4-agent verification across live sources…"));
+    } else if (currentState.verdict) {
+      const scoreP = createEl("p", "fs-panel__score");
+      scoreP.append(
+        createEl("span", `fs-tag fs-tag--${stateClass}`, currentState.verdict),
+        document.createTextNode(` · ${currentState.confidence}% est. confidence`)
+      );
+      panel.append(scoreP);
+      if (currentState.explanation) {
+        panel.append(createEl("p", "fs-panel__msg", currentState.explanation.slice(0, 220)));
+      }
+    } else {
+      panel.append(
+        createEl(
+          "p",
+          "fs-panel__msg",
+          "Click below to verify this search query using FactSphere's multi-agent pipeline. Nothing is sent until you click."
+        )
+      );
+    }
+
+    const actions = createEl("div", "fs-type-btns");
+    const verifyBtn = createEl(
+      "button",
+      "fs-action-btn",
+      currentState.loading ? "Verifying…" : "Verify Query with FactSphere"
+    );
+    verifyBtn.type = "button";
+    verifyBtn.disabled = currentState.loading;
+    verifyBtn.addEventListener("click", () => runVerification(prefs, true));
+    actions.append(verifyBtn);
+
+    if (currentState.verificationId) {
+      const openBtn = createEl("button", "fs-action-btn fs-action-btn--secondary", "Open Full Evidence Report ↗");
+      openBtn.type = "button";
+      openBtn.addEventListener("click", () => {
+        window.open(
+          chrome.runtime.getURL(`results.html?id=${encodeURIComponent(currentState.verificationId)}`),
+          "_blank",
+          "noopener"
+        );
+      });
+      actions.append(openBtn);
+    }
+
+    panel.append(actions);
+    root.append(fab, panel);
     document.documentElement.appendChild(root);
 
-    const fab = root.querySelector(".fs-fab");
-    const panel = root.querySelector(".fs-panel");
     fab.addEventListener("click", (e) => {
       e.preventDefault();
       e.stopPropagation();
-      const open = panel.hasAttribute("hidden");
-      panel.toggleAttribute("hidden", !open);
+      panel.hidden = !panel.hidden;
     });
     document.addEventListener("click", (e) => {
-      if (!root.contains(e.target)) panel.setAttribute("hidden", "");
+      if (!root.contains(e.target)) panel.hidden = true;
     });
   }
 
-  async function run() {
+  async function runVerification(prefs, openReport) {
+    const q = getSearchQuery();
+    if (!q) return;
+
+    currentState = {
+      ...currentState,
+      query: q,
+      loading: true,
+      error: "",
+    };
+    renderWidget(prefs);
+
+    try {
+      const res = await chrome.runtime.sendMessage({
+        type: "VERIFY_CLAIM",
+        payload: {
+          claim: q,
+          model: prefs.model,
+          pageUrl: window.location.href,
+          pageTitle: document.title,
+          openResults: Boolean(openReport),
+        },
+      });
+
+      if (!res?.ok || !res.data) {
+        currentState = {
+          ...currentState,
+          loading: false,
+          error: res?.error || "Verification failed. Please retry.",
+        };
+      } else {
+        currentState = {
+          ...currentState,
+          loading: false,
+          verdict: res.data.verdict || "UNVERIFIED",
+          confidence: res.data.confidence ?? 0,
+          explanation: res.data.explanation || "",
+          verificationId: res.verificationId || res.data.verification_id || "",
+          error: "",
+        };
+      }
+    } catch (err) {
+      currentState = {
+        ...currentState,
+        loading: false,
+        error: err instanceof Error ? err.message : "Extension communication error.",
+      };
+    }
+    renderWidget(prefs);
+  }
+
+  async function syncPage() {
     const q = getSearchQuery();
     if (!q) {
       removeWidget();
       return;
     }
+    if (q === lastQuery && document.getElementById(WIDGET_ID)) return;
+    lastQuery = q;
 
-    const key = `${location.host}|${q}`;
-    if (key === lastFetchedKey && document.getElementById(WIDGET_ID)) return;
+    const prefs = await loadPrefs();
+    currentState = {
+      query: q,
+      loading: false,
+      verdict: "",
+      confidence: null,
+      avgRisk: null,
+      explanation: "",
+      error: "",
+      verificationId: "",
+    };
+    renderWidget(prefs);
 
-    const settings = await STORAGE.get();
-    const noKey = !settings.groqApiKey?.trim();
-
-    renderWidget(settings, { query: q, loading: !noKey, avg: null, error: "", noKey });
-
-    if (noKey) {
-      lastFetchedKey = key;
-      return;
+    // Only auto-run if the user explicitly enabled auto-verify in Options
+    if (prefs.googleSearchHelperEnabled && prefs.googleSearchAutoVerify) {
+      await runVerification(prefs, false);
     }
-
-    const runId = ++latestRun;
-
-    chrome.runtime.sendMessage(
-      {
-        type: "FACTSPHERE_SEARCH",
-        backendBase: settings.backendUrl,
-        query: q,
-        model: settings.model,
-        apiKey: settings.groqApiKey.trim(),
-        googleKey: settings.googleApiKey?.trim() || "",
-        googleCx: settings.googleCx?.trim() || "",
-      },
-      (res) => {
-        if (runId !== latestRun) return;
-        if (chrome.runtime.lastError) {
-          renderWidget(settings, {
-            query: q,
-            loading: false,
-            avg: null,
-            error: chrome.runtime.lastError.message || "Extension error",
-            noKey: false,
-          });
-          lastFetchedKey = key;
-          return;
-        }
-        if (!res?.ok) {
-          const msg =
-            res?.data?.error ||
-            (res?.status ? `Server ${res.status}` : null) ||
-            res?.error ||
-            "Request failed. Is search_backend.py running on port 5050?";
-          renderWidget(settings, {
-            query: q,
-            loading: false,
-            avg: null,
-            error: String(msg),
-            noKey: false,
-          });
-          lastFetchedKey = key;
-          return;
-        }
-        const avg = res.data?.avg_hallucination;
-        const n = typeof avg === "number" ? avg : null;
-        renderWidget(settings, {
-          query: q,
-          loading: false,
-          avg: n,
-          error: "",
-          noKey: false,
-        });
-        lastFetchedKey = key;
-      }
-    );
   }
 
-  let t = null;
-  function schedule() {
-    clearTimeout(t);
-    t = setTimeout(run, 400);
+  let debounceTimer = null;
+  function scheduleSync() {
+    clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(syncPage, 350);
   }
 
-  run();
-  window.addEventListener("popstate", schedule);
-  const mo = new MutationObserver(schedule);
-  mo.observe(document.body, { childList: true, subtree: true });
-
+  syncPage();
+  window.addEventListener("popstate", scheduleSync);
   chrome.storage.onChanged.addListener(() => {
-    lastFetchedKey = "";
-    schedule();
+    lastQuery = "";
+    scheduleSync();
   });
 })();

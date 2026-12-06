@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="dark" />
+  <title>Verification Report — FactSphere</title>
+  <link rel="stylesheet" href="styles/theme.css" />
+  <link rel="stylesheet" href="results.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <img src="icons/icon-48.png" alt="" width="34" height="34" class="brand-logo" />
+        <div>
+          <span class="brand-name">FactSphere</span>
+          <span class="brand-tag">Multi-Agent Evidence Report</span>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <button type="button" id="btn-copy" class="btn btn-secondary">Copy Summary</button>
+        <button type="button" id="btn-export" class="btn btn-secondary">Export JSON</button>
+        <a href="options.html" class="btn btn-ghost">Settings</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container" id="report-root">
+    <div id="status-banner" class="alert-info" role="status" hidden></div>
+    <div id="error-banner" class="alert-error" role="alert" hidden></div>
+
+    <!-- Hero Verdict Summary -->
+    <section id="hero-card" class="glass-card hero-card" hidden>
+      <div class="hero-top">
+        <div class="hero-badges">
+          <span id="verdict-pill" class="verdict-badge verdict-UNVERIFIED">UNVERIFIED</span>
+          <span id="mode-pill" class="meta-pill">Claim Check</span>
+        </div>
+        <div class="confidence-box" aria-label="Model confidence estimate">
+          <div class="confidence-label">
+            <span>Model Confidence Estimate</span>
+            <strong id="confidence-value">0%</strong>
+          </div>
+          <progress id="confidence-bar" max="100" value="0"></progress>
+          <p class="confidence-note">
+            Heuristic model confidence estimate — not a statistically calibrated probability.
+          </p>
+        </div>
+      </div>
+
+      <h1 id="claim-heading" class="claim-heading">Loading verification report…</h1>
+
+      <div id="page-meta" class="page-meta" hidden>
+        <span>Source page:</span>
+        <a id="page-link" href="#" target="_blank" rel="noopener noreferrer"></a>
+      </div>
+
+      <div class="explanation-box">
+        <h2>Verdict Explanation</h2>
+        <p id="explanation-text"></p>
+      </div>
+
+      <div id="caveats-box" class="caveats-box" hidden>
+        <h3>Context &amp; Caveats</h3>
+        <ul id="caveats-list"></ul>
+      </div>
+    </section>
+
+    <!-- 4-Agent Execution Pipeline Status -->
+    <section id="agents-card" class="glass-card section-card" hidden aria-label="Agent execution status">
+      <h2>Multi-Agent Pipeline Status</h2>
+      <div id="agents-grid" class="agents-grid"></div>
+    </section>
+
+    <!-- Full-Page Extracted Claims Breakdown (shown only for mode=page) -->
+    <section id="page-claims-section" class="glass-card section-card" hidden>
+      <div class="section-header-row">
+        <h2>Extracted Webpage Claims</h2>
+        <div id="page-counts" class="counts-strip"></div>
+      </div>
+      <div id="page-claims-list" class="claims-list"></div>
+    </section>
+
+    <!-- Supporting & Contradicting Evidence -->
+    <div id="evidence-columns" class="evidence-columns" hidden>
+      <section class="glass-card section-card">
+        <h2 class="heading-support">Supporting Evidence (<span id="sup-count">0</span>)</h2>
+        <div id="supporting-list" class="evidence-list"></div>
+      </section>
+
+      <section class="glass-card section-card">
+        <h2 class="heading-contradict">Contradicting Evidence (<span id="con-count">0</span>)</h2>
+        <div id="contradicting-list" class="evidence-list"></div>
+      </section>
+    </div>
+
+    <!-- All Retrieved Sources -->
+    <section id="sources-card" class="glass-card section-card" hidden>
+      <h2>Retrieved Sources &amp; Attribution (<span id="src-count">0</span>)</h2>
+      <p class="section-sub">
+        All URLs below were retrieved from external search providers during verification. Domain tiers reflect source category heuristics, not guaranteed editorial accuracy.
+      </p>
+      <div id="sources-list" class="sources-list"></div>
+    </section>
+
+    <!-- Metadata Footer -->
+    <footer id="report-meta-footer" class="report-footer" hidden>
+      <span id="meta-id"></span>
+      <span id="meta-model"></span>
+      <span id="meta-time"></span>
+    </footer>
+  </main>
+
+  <script type="module" src="results.js"></script>
+</body>
+</html>

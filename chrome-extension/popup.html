@@ -3,48 +3,100 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>FactSphere</title>
-  <style>
-    body { font-family: system-ui, sans-serif; margin: 0; padding: 12px; width: 320px; background: #12121a; color: #e8e8ef; }
-    h1 { font-size: 14px; margin: 0 0 10px; font-weight: 700; }
-    .section { margin-top: 14px; padding-top: 12px; border-top: 1px solid #2a2a38; }
-    .section-title { font-size: 11px; font-weight: 700; color: #c8c8d8; letter-spacing: 0.04em; text-transform: uppercase; margin: 0 0 6px; }
-    .section-desc { font-size: 10px; color: #6c6c7c; margin: 0 0 8px; line-height: 1.35; }
-    label { display: block; font-size: 11px; color: #9898a8; margin: 8px 0 4px; }
-    input, select { width: 100%; box-sizing: border-box; padding: 8px; border-radius: 8px; border: 1px solid #333; background: #1a1a24; color: #eee; font-size: 12px; }
-    button { margin-top: 12px; width: 100%; padding: 10px; border: none; border-radius: 10px; background: linear-gradient(145deg, #00c8ff, #7b2ff7); color: #fff; font-weight: 700; cursor: pointer; font-size: 12px; }
-    button:hover { filter: brightness(1.08); }
-    .ok { color: #8ef4a8; font-size: 11px; margin-top: 8px; min-height: 14px; }
-    .hint { font-size: 10px; color: #6c6c7c; margin-top: 10px; line-height: 1.4; }
-    a { color: #7ecbff; }
-  </style>
+  <meta name="color-scheme" content="dark" />
+  <title>FactSphere — AI-Powered Fact Verification</title>
+  <link rel="stylesheet" href="styles/theme.css" />
+  <link rel="stylesheet" href="popup.css" />
 </head>
 <body>
-  <h1>FactSphere extension</h1>
-  <label for="groq">Groq API key (required)</label>
-  <input id="groq" type="password" autocomplete="off" placeholder="gsk_..." />
-  <label for="backend">FactSphere backend URL</label>
-  <input id="backend" type="text" placeholder="http://localhost:5050" />
-  <label for="model">Model</label>
-  <select id="model">
-    <option value="llama-3.3-70b-versatile">llama-3.3-70b-versatile</option>
-    <option value="llama-3.1-8b-instant">llama-3.1-8b-instant</option>
-    <option value="meta-llama/llama-4-scout-17b-16e-instruct">llama-4-scout-17b</option>
-    <option value="qwen/qwen3-32b">qwen3-32b</option>
-  </select>
+  <header class="popup-header">
+    <div class="brand">
+      <img src="icons/icon-48.png" alt="" class="brand-logo" width="32" height="32" />
+      <div>
+        <h1 class="brand-title">FactSphere</h1>
+        <p class="brand-sub">AI-Powered Fact Verification</p>
+      </div>
+    </div>
+    <div class="header-actions">
+      <span id="health-dot" class="status-pill status-checking" title="Backend status">Checking…</span>
+      <button type="button" id="btn-options" class="icon-btn" aria-label="Open FactSphere Settings">
+        ⚙
+      </button>
+    </div>
+  </header>
 
-  <div class="section">
-    <div class="section-title">Google Programmable Search</div>
-    <p class="section-desc">Optional. Add both to include Google results via the Custom Search JSON API (same as the FactSphere web UI).</p>
-    <label for="gkey">Google API key (Custom Search)</label>
-    <input id="gkey" type="password" autocomplete="off" placeholder="AIza…" />
-    <label for="gcx">Search Engine ID (cx)</label>
-    <input id="gcx" type="text" autocomplete="off" placeholder="e.g. 017576662512468239146:omuauf_lfve" />
-  </div>
+  <main class="popup-main">
+    <!-- Active Page Context Card -->
+    <section class="glass-card page-context" aria-label="Current webpage">
+      <div class="context-label">Current Webpage</div>
+      <div id="page-title" class="context-title">Inspecting active tab…</div>
+      <div id="page-domain" class="context-domain"></div>
+      <p id="restricted-note" class="restricted-note" hidden>
+        Browser internal pages cannot be scanned directly. Use Manual Claim Verification below.
+      </p>
+    </section>
 
-  <button type="button" id="save">Save</button>
-  <div class="ok" id="status"></div>
-  <p class="hint">Run <code style="background:#222;padding:2px 4px;border-radius:4px">search_backend.py</code> locally. Keys sync to Chrome if signed in. <a href="#" id="open-options">Full options</a></p>
-  <script src="popup.js"></script>
+    <!-- Primary Page Actions -->
+    <section class="action-grid" aria-label="Quick verification actions">
+      <button type="button" id="btn-verify-selected" class="btn btn-primary action-btn">
+        <span>Verify Selected Text</span>
+      </button>
+      <button type="button" id="btn-verify-page" class="btn btn-secondary action-btn">
+        <span>Verify Entire Page</span>
+      </button>
+    </section>
+
+    <!-- Manual Claim Verification -->
+    <section class="glass-card manual-card" aria-label="Verify a manual claim">
+      <label for="claim-input" class="field-label">Verify a Claim</label>
+      <textarea
+        id="claim-input"
+        rows="3"
+        maxlength="2000"
+        placeholder="Paste or type any statement to fact-check against live external sources…"
+      ></textarea>
+      <div class="manual-footer">
+        <span id="char-count" class="char-count">0 / 2000</span>
+        <button type="button" id="btn-verify-claim" class="btn btn-primary">
+          Verify Claim
+        </button>
+      </div>
+    </section>
+
+    <!-- Loading & Multi-Agent Progress -->
+    <section id="loading-panel" class="glass-card loading-panel" hidden aria-live="polite">
+      <div class="loading-row">
+        <span class="spinner" aria-hidden="true"></span>
+        <span id="loading-text" class="loading-text">Running 4-agent verification…</span>
+      </div>
+      <div class="agent-steps" aria-label="Agent pipeline stages">
+        <span class="agent-chip" data-step="0">1. Perception</span>
+        <span class="agent-chip" data-step="1">2. Cleaning</span>
+        <span class="agent-chip" data-step="2">3. Reasoning</span>
+        <span class="agent-chip" data-step="3">4. Verdict</span>
+      </div>
+    </section>
+
+    <!-- Error Message -->
+    <div id="error-box" class="alert-error" role="alert" hidden></div>
+
+    <!-- Recent Verification History -->
+    <section class="glass-card history-card" aria-label="Recent verifications">
+      <div class="history-head">
+        <h2>Recent Verifications</h2>
+        <button type="button" id="btn-clear-history" class="btn btn-ghost btn-xs">Clear all</button>
+      </div>
+      <div id="history-list" class="history-list">
+        <p class="empty-history">No verifications yet. Highlight text on any page or enter a claim above.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="popup-footer">
+    <span>User-initiated only · No background tracking</span>
+    <a href="options.html" target="_blank" rel="noopener">Privacy &amp; Settings</a>
+  </footer>
+
+  <script type="module" src="popup.js"></script>
 </body>
 </html>

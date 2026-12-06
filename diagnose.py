@@ -3,7 +3,7 @@ from dotenv import load_dotenv
 load_dotenv()
 
 api_key = os.getenv('GROQ_API_KEY', '')
-print(f"GROQ key present: {bool(api_key)} ({api_key[:15]}...)")
+print(f"GROQ key configured: {bool(api_key)}")
 
 # ── DuckDuckGo ──────────────────────────────────────────────────
 print("\n--- Testing DuckDuckGo ---")
