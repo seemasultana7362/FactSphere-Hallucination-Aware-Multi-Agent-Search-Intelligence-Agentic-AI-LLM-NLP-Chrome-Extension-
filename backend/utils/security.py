@@ -104,11 +104,18 @@ def is_origin_allowed(
     allowed_origins: Iterable[str],
     allowed_extension_ids: Iterable[str],
     allow_localhost: bool = False,
+    request_host: str | None = None,
 ) -> bool:
     """Validate incoming Origin header for CORS responses."""
     if not origin:
         return True
     origin = origin.strip()
+
+    # Always permit same-origin requests from the backend's own hosted web UI
+    if request_host:
+        host_clean = request_host.strip().lower()
+        if origin.lower() in (f"https://{host_clean}", f"http://{host_clean}"):
+            return True
 
     ext_ids = {eid.strip() for eid in allowed_extension_ids if eid.strip()}
     if origin.startswith("chrome-extension://"):

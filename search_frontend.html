@@ -335,6 +335,9 @@
     }
 
     async function doSearch() {
+      if (document.body.classList.contains("person-mode") && typeof exitPersonMode === "function") {
+        exitPersonMode();
+      }
       const query = document.getElementById("query-input").value.trim();
       const model = document.getElementById("model-select").value;
       if (!query) { setStatus("⚠️ Enter a question first.", true); return }

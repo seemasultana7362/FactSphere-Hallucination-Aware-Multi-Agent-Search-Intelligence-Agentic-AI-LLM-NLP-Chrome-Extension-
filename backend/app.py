@@ -135,21 +135,33 @@ def create_app(
 
     # ── CORS, Auth Guard & Rate Limiting ────────────────────────────────────
 
+    def _request_host() -> str:
+        return (request.headers.get("X-Forwarded-Host") or request.host or "").split(",")[0].strip()
+
     @app.before_request
     def _preflight_and_guards() -> Response | tuple[Response, int] | None:
         origin = request.headers.get("Origin")
         allow_local = not cfg.is_production()
+        req_host = _request_host()
 
         if request.method == "OPTIONS":
             if origin and not is_origin_allowed(
-                origin, cfg.allowed_origins, cfg.allowed_extension_ids, allow_localhost=allow_local
+                origin,
+                cfg.allowed_origins,
+                cfg.allowed_extension_ids,
+                allow_localhost=allow_local,
+                request_host=req_host,
             ):
                 return jsonify({"success": False, "error": "Origin not allowed."}), 403
             resp = app.make_default_options_response()
             return resp
 
         if origin and not is_origin_allowed(
-            origin, cfg.allowed_origins, cfg.allowed_extension_ids, allow_localhost=allow_local
+            origin,
+            cfg.allowed_origins,
+            cfg.allowed_extension_ids,
+            allow_localhost=allow_local,
+            request_host=req_host,
         ):
             return jsonify({"success": False, "error": "CORS origin not permitted."}), 403
 
@@ -186,7 +198,11 @@ def create_app(
         origin = request.headers.get("Origin")
         allow_local = not cfg.is_production()
         if origin and is_origin_allowed(
-            origin, cfg.allowed_origins, cfg.allowed_extension_ids, allow_localhost=allow_local
+            origin,
+            cfg.allowed_origins,
+            cfg.allowed_extension_ids,
+            allow_localhost=allow_local,
+            request_host=_request_host(),
         ):
             response.headers["Access-Control-Allow-Origin"] = origin
             response.headers["Vary"] = "Origin"

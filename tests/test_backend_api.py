@@ -559,6 +559,16 @@ def test_cors_allows_chrome_extension_and_redacts_secrets():
     resp_blocked = client.get("/api/health", headers={"Origin": "https://evil-site.example"})
     assert resp_blocked.status_code == 403
 
+    # Same-origin request from the hosted web UI must be allowed in production
+    resp_same = client.get(
+        "/api/health",
+        headers={
+            "Host": "factsphere-api-lblm.onrender.com",
+            "Origin": "https://factsphere-api-lblm.onrender.com",
+        },
+    )
+    assert resp_same.status_code == 200
+
     redacted = redact_secrets("Error with key gsk_SuperSecretKeyValue123456 and AIzaSyD12345678901234567890")
     assert "gsk_" not in redacted
     assert "AIza" not in redacted
