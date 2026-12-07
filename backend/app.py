@@ -75,7 +75,7 @@ def _rate_hallucination_legacy(
                 {"role": "system", "content": "Respond only with valid JSON."},
                 {"role": "user", "content": prompt},
             ],
-            max_tokens=200,
+            max_tokens=600,
             temperature=0,
             response_format={"type": "json_object"},
         )
@@ -503,7 +503,7 @@ def create_app(
                             "content": f"Question: {query}\n\nSearch Results:\n{context_snippets}",
                         },
                     ],
-                    max_tokens=260,
+                    max_tokens=500,
                     temperature=0.1,
                 )
                 direct_answer = (ans_resp.choices[0].message.content or "").strip()

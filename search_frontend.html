@@ -33,36 +33,14 @@
       </div>
     </div>
 
-    <!-- Settings Panel -->
+    <!-- Backend Status Bar (Server-Managed Keys — No User API Key Required) -->
     <div class="glass-panel" id="settings-panel">
       <div class="settings-header">
         <div class="settings-title">
-          <span>⚙️</span> <span>API Settings</span>
-          <span class="key-badge" id="key-status-badge" style="display:none">✅ Saved</span>
+          <span>🛡️</span> <span>FactSphere Live Cloud Backend</span>
+          <span class="key-badge" id="key-status-badge" style="display:inline-block">Checking status…</span>
         </div>
-        <button class="toggle-btn" id="toggle-settings-btn" onclick="toggleSettings()">▼ Show</button>
-      </div>
-      <div id="settings-body" style="display:none">
-        <div class="api-row">
-          <input class="search-input" id="api-key-input" type="password" placeholder="🔑 Groq API Key (gsk_...)"
-            autocomplete="off" />
-        </div>
-        <p class="api-hint">Get your free Groq key at <a href="https://console.groq.com"
-            target="_blank">console.groq.com</a> → API Keys → Create.</p>
-        <div class="api-row">
-          <input class="search-input" id="google-api-key-input" type="password" placeholder="🔑 Google API Key"
-            autocomplete="off" />
-          <input class="search-input" id="google-cx-input" type="text" placeholder="🔎 Google Search Engine ID (CX)"
-            autocomplete="off" />
-        </div>
-        <p class="api-hint">Google credentials: <a href="https://console.cloud.google.com/apis/credentials"
-            target="_blank">API Key</a> · <a href="https://programmablesearchengine.google.com/" target="_blank">Search
-            Engine ID</a> (100 free/day).</p>
-        <div style="display:flex;gap:.5rem;margin-top:.4rem">
-          <button class="btn-save" onclick="saveAllKeys()">💾 Save All Keys</button>
-          <button class="btn-clear" onclick="clearAllKeys()">🗑️ Clear All</button>
-        </div>
-        <p class="api-hint" style="margin-top:.4rem">All keys stored locally in your browser only.</p>
+        <span class="api-hint" style="margin:0">No API key required — powered by server-side multi-agent verification</span>
       </div>
     </div>
 
@@ -71,17 +49,16 @@
       <div class="search-row">
         <input class="search-input" id="query-input" type="text"
           placeholder="Ask anything… e.g. Who invented the telephone?" autocomplete="off" />
-        <select id="model-select" class="model-select" title="Select Groq model">
-          <option value="llama-3.3-70b-versatile">llama-3.3-70b-versatile</option>
-          <option value="llama-3.1-8b-instant">llama-3.1-8b-instant</option>
-          <option value="meta-llama/llama-4-scout-17b-16e-instruct">llama-4-scout-17b</option>
-          <option value="qwen/qwen3-32b">qwen3-32b</option>
+        <select id="model-select" class="model-select" title="Select AI model">
+          <option value="openai/gpt-oss-120b">GPT-OSS 120B (Recommended)</option>
+          <option value="qwen/qwen3.8-27b">Qwen 3.8 27B (Fastest)</option>
+          <option value="openai/gpt-oss-20b">GPT-OSS 20B (Lightweight)</option>
         </select>
         <button class="person-search-btn" id="person-search-btn" onclick="enterPersonMode(this)">🍷 Search
           Person</button>
         <button class="search-btn" id="search-btn" onclick="doSearch()">🔍 Search & Rate</button>
       </div>
-      <div id="status-msg">Enter a question and click Search — results will be scored for hallucination.</div>
+      <div id="status-msg">Enter a question and click Search — results will be scored for hallucination using live sources.</div>
     </div>
 
     <!-- ═══ Fact-Check Section (hidden in person mode) ═══ -->
@@ -270,61 +247,25 @@
     })();
 
     const BACKEND = window.location.protocol.startsWith("http") ? window.location.origin : "http://localhost:5050";
-    const STORAGE_KEY = "factsphere_groq_api_key";
-    const STORAGE_GOOGLE_KEY = "factsphere_google_api_key";
-    const STORAGE_GOOGLE_CX = "factsphere_google_cx";
 
-    function saveAllKeys() {
-      const groqKey = document.getElementById("api-key-input").value.trim();
-      const googleKey = document.getElementById("google-api-key-input").value.trim();
-      const googleCx = document.getElementById("google-cx-input").value.trim();
-      if (!groqKey) { setStatus("⚠️ Please enter at least a Groq API key.", true); return }
-      localStorage.setItem(STORAGE_KEY, groqKey);
-      if (googleKey) localStorage.setItem(STORAGE_GOOGLE_KEY, googleKey);
-      if (googleCx) localStorage.setItem(STORAGE_GOOGLE_CX, googleCx);
-      updateKeyStatus();
-      document.getElementById("settings-body").style.display = "none";
-      document.getElementById("toggle-settings-btn").textContent = "▼ Show";
-      const parts = ["Groq"]; if (googleKey && googleCx) parts.push("Google");
-      setStatus(`✅ ${parts.join(" + ")} key(s) saved!`); updateQuotaUI();
-    }
-    function clearAllKeys() {
-      localStorage.removeItem(STORAGE_KEY); localStorage.removeItem(STORAGE_GOOGLE_KEY); localStorage.removeItem(STORAGE_GOOGLE_CX);
-      document.getElementById("api-key-input").value = "";
-      document.getElementById("google-api-key-input").value = "";
-      document.getElementById("google-cx-input").value = "";
-      updateKeyStatus(); setStatus("🗑️ All keys cleared."); updateQuotaUI();
-    }
-    function loadAllKeys() {
-      const g = localStorage.getItem(STORAGE_KEY), gk = localStorage.getItem(STORAGE_GOOGLE_KEY), gc = localStorage.getItem(STORAGE_GOOGLE_CX);
-      if (g) document.getElementById("api-key-input").value = g;
-      if (gk) document.getElementById("google-api-key-input").value = gk;
-      if (gc) document.getElementById("google-cx-input").value = gc;
-      updateKeyStatus();
-      if (g) { document.getElementById("settings-body").style.display = "none"; document.getElementById("toggle-settings-btn").textContent = "▼ Show" }
-      else { document.getElementById("settings-body").style.display = "block"; document.getElementById("toggle-settings-btn").textContent = "▲ Hide" }
-    }
-    function updateKeyStatus() {
+    async function checkBackendReady() {
       const b = document.getElementById("key-status-badge");
-      const hg = !!localStorage.getItem(STORAGE_KEY), hG = !!localStorage.getItem(STORAGE_GOOGLE_KEY) && !!localStorage.getItem(STORAGE_GOOGLE_CX);
-      if (hg) { b.style.display = "inline-block"; b.textContent = hG ? "✅ Groq + Google" : "✅ Groq Saved" } else { b.style.display = "none" }
+      if (!b) return;
+      try {
+        const res = await fetch(`${BACKEND}/api/health`);
+        const data = await res.json();
+        if (res.ok && data.groq_configured) {
+          b.textContent = "✅ Ready (No API key needed)";
+        } else {
+          b.textContent = "⚠️ Server starting…";
+        }
+      } catch {
+        b.textContent = "⚠️ Server waking up…";
+      }
     }
-    function toggleSettings() {
-      const body = document.getElementById("settings-body"), btn = document.getElementById("toggle-settings-btn");
-      if (body.style.display === "none") { body.style.display = "block"; btn.textContent = "▲ Hide" }
-      else { body.style.display = "none"; btn.textContent = "▼ Show" }
-    }
-    function getApiKey() { const v = document.getElementById("api-key-input").value.trim(); return v || localStorage.getItem(STORAGE_KEY) || "" }
-    function getGoogleApiKey() { const v = document.getElementById("google-api-key-input").value.trim(); return v || localStorage.getItem(STORAGE_GOOGLE_KEY) || "" }
-    function getGoogleCx() { const v = document.getElementById("google-cx-input").value.trim(); return v || localStorage.getItem(STORAGE_GOOGLE_CX) || "" }
-    loadAllKeys();
-
-    const QUOTA_KEY = "factsphere_google_quota", QUOTA_MAX = 100;
-    function getQuotaData() { const t = new Date().toISOString().slice(0, 10); try { const d = JSON.parse(localStorage.getItem(QUOTA_KEY)); if (d && d.date === t) return d } catch { } const f = { date: t, used: 0 }; localStorage.setItem(QUOTA_KEY, JSON.stringify(f)); return f }
-    function getQuotaRemaining() { return Math.max(0, QUOTA_MAX - getQuotaData().used) }
-    function decrementQuota() { const d = getQuotaData(); d.used = Math.min(QUOTA_MAX, d.used + 1); localStorage.setItem(QUOTA_KEY, JSON.stringify(d)); updateQuotaUI() }
-    function updateQuotaUI() { const el = document.getElementById("quota-counter"), n = document.getElementById("quota-num"); const h = getGoogleApiKey() && getGoogleCx(); if (!h) { el.style.display = "none"; return } const r = getQuotaRemaining(); el.style.display = "block"; n.textContent = r; n.className = "q-num" + (r <= 10 ? " crit" : r <= 30 ? " low" : "") }
-    updateQuotaUI();
+    checkBackendReady();
+    const quotaEl = document.getElementById("quota-counter");
+    if (quotaEl) quotaEl.style.display = "none";
 
     document.getElementById("query-input").addEventListener("keydown", e => { if (e.key === "Enter") doSearch() });
 
@@ -396,8 +337,6 @@
     async function doSearch() {
       const query = document.getElementById("query-input").value.trim();
       const model = document.getElementById("model-select").value;
-      const api_key = getApiKey(), google_api_key = getGoogleApiKey(), google_cx = getGoogleCx();
-      if (!api_key) { setStatus("⚠️ Enter your Groq API key first.", true); return }
       if (!query) { setStatus("⚠️ Enter a question first.", true); return }
       document.getElementById("empty-state").classList.remove("visible");
       document.getElementById("summary-bar").classList.remove("visible");
@@ -407,12 +346,11 @@
       document.getElementById("search-btn").disabled = true;
       currentFilter = 'all';
       showSkeletons(6);
-      const eng = google_api_key && google_cx ? "Google API, Bing & DuckDuckGo" : "Bing & DuckDuckGo";
-      setStatus(`🔍 Searching ${eng} for "${query}" (${model})…`);
+      setStatus(`🔍 Searching live sources for "${query}" (${model})…`);
       try {
-        const res = await fetch(`${BACKEND}/search`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ query, model, api_key, google_api_key, google_cx }) });
-        if (!res.ok) throw new Error(`Server error: ${res.status}`);
-        const data = await res.json();
+        const res = await fetch(`${BACKEND}/search`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ query, model }) });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || `Server error: ${res.status}`);
         const grid = document.getElementById("results-grid"); grid.innerHTML = "";
         if (!data.results || data.results.length === 0) { document.getElementById("empty-state").classList.add("visible"); setStatus("No results returned.") }
         else {
@@ -446,9 +384,8 @@
           document.getElementById('tab-all').classList.add('active');
 
           setStatus(`✅ Scored ${data.results.length} results using ${model}.`);
-          if (google_api_key && google_cx) decrementQuota();
         }
-      } catch (err) { document.getElementById("results-grid").innerHTML = ""; setStatus(`❌ ${err.message} — Is search_backend.py running on port 5050?`, true) }
+      } catch (err) { document.getElementById("results-grid").innerHTML = ""; setStatus(`❌ ${err.message} — Please retry in a moment if the server is waking up.`, true) }
       finally { document.getElementById("search-btn").disabled = false }
     }
 
