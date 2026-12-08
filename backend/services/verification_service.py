@@ -57,12 +57,38 @@ def build_groq_caller(settings: Settings) -> Callable[[str, str, str, bool], str
                 kwargs["response_format"] = {"type": "json_object"}
             try:
                 resp = client.chat.completions.create(**kwargs)
-                return (resp.choices[0].message.content or "").strip()
+                content = (resp.choices[0].message.content or "").strip()
+                if content:
+                    return content
+                logger.warning("Groq model '%s' returned empty content; trying fallback model.", candidate_model)
+                continue
             except Exception as exc:
                 last_exc = exc
                 msg = str(exc).lower()
-                if "model_not_found" in msg or "does not exist" in msg or "decommissioned" in msg or "404" in msg:
-                    logger.warning("Groq model '%s' unavailable; trying fallback model.", candidate_model)
+                retryable = any(
+                    tok in msg
+                    for tok in (
+                        "model_not_found",
+                        "does not exist",
+                        "decommissioned",
+                        "404",
+                        "429",
+                        "rate_limit",
+                        "rate limit",
+                        "tokens per minute",
+                        "json_validate_failed",
+                        "502",
+                        "503",
+                        "overloaded",
+                        "timeout",
+                    )
+                )
+                if retryable:
+                    logger.warning(
+                        "Groq model '%s' hit retryable error (%s); trying fallback model.",
+                        candidate_model,
+                        type(exc).__name__,
+                    )
                     continue
                 raise
 
